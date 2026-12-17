@@ -301,7 +301,11 @@ class TestMathService(unittest.TestCase):
 
         # Unproject back to world space (using the exact depth from projection)
         unproj_pt = self.math.unproject(screen_pt, mvp, vp)
-        self.assertTupleAlmostEqual(unproj_pt, world_pt)
+        # The math core is float32: the project->unproject roundtrip carries
+        # ~1e-7 noise per step, amplified ~100x by depth reconstruction
+        # (near=0.1, far=100). ~1e-5 residual is float32 noise, not a logic
+        # error, so places=5 (5e-6) is tighter than the arithmetic can honor.
+        self.assertTupleAlmostEqual(unproj_pt, world_pt, places=4)
 
     def test_intersect_ray_plane(self) -> None:
         # Ray straight down from (0, 10, 0)

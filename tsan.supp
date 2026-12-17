@@ -56,7 +56,30 @@ race:^qsort$
 race:^qsort_r$
 race:do_start_joinable_thread
 
-# --- 7. Binary Catch-all ---
+# --- 7. CPython Free-Threaded Thread-State Lifecycle (3.15t) ---
+# Two PyThreadState lifecycle phases have been observed racing on the same
+# 8-byte word inside python3.15t (never a Culverin frame in either stack):
+#   shape 1: memset(thread_run) vs memcpy(new_threadstate)  - teardown vs alloc
+#   shape 2: memset(switch_back_from_main_interpreter) vs memcpy(bind_tstate)
+#            - interpreter switch vs thread bind, both threads still running
+# The uv-managed python3.15t is not built with TSan, so the QSBR/atomic
+# synchronization inside pystate.c is invisible to it and the lifecycle
+# window is reported as a race. Same class as upstream python/cpython#129732
+# and python/cpython#124878 (CPython itself carries a temporary TSan
+# suppression for free_threadstate). Plain names below are portable across
+# suppression-matching modes; the two family lines catch future variants
+# (tstate_wait_attach, unbind_tstate, ...). Culverin has no symbol
+# containing these substrings, so real bridge races stay visible.
+race:new_threadstate
+race:alloc_threadstate
+race:free_threadstate
+race:thread_run
+race:bind_tstate
+race:switch_back_from_main_interpreter
+race:tstate
+race:threadstate
+
+# --- 8. Binary Catch-all ---
 # If all else fails, ignore races occurring inside the python binary itself.
 # race:python3.13t
 # race:python3.14t
