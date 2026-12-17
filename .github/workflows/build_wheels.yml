@@ -171,7 +171,7 @@ jobs:
         env:
           CIBW_SKIP: "*-musllinux_* *-win32 *_i686"
           # Removed cp313t-* to ensure compatibility with v4 architecture
-          CIBW_BUILD: "cp312-* cp313-* cp314-* cp314t-*"
+          CIBW_BUILD: "cp312-* cp313-* cp314-* cp314t-* cp315-* cp315t-*"
           # Stripped out CIBW_ENABLE completely to avoid "Unknown enable group" errors on v4
           CIBW_MANYLINUX_X86_64_IMAGE: manylinux_2_28
           CIBW_MANYLINUX_AARCH64_IMAGE: manylinux_2_28
@@ -206,75 +206,6 @@ jobs:
           CIBW_TEST_COMMAND: |
             pytest {project}/tests/
             echo "All tests completed!"
-
-      - name: Build Experimental Wheels (3.15)
-        shell: bash
-        run: |
-          # 1. Setup Platform-Specific Compilers to match Jolt Build
-          if [[ "${{ runner.os }}" == "Linux" ]]; then
-            echo "Configuring LLVM 22 for Linux..."
-            wget https://apt.llvm.org/llvm.sh
-            chmod +x llvm.sh
-            sudo ./llvm.sh 22
-            export CC=clang-22
-            export CXX=clang++-22
-            export LDFLAGS="-fuse-ld=lld-22"
-          elif [[ "${{ runner.os }}" == "macOS" ]]; then
-            echo "Configuring Homebrew LLVM for macOS..."
-            # Match the paths used in the build_jolt job exactly
-            export CC="/opt/homebrew/opt/llvm/bin/clang"
-            export CXX="/opt/homebrew/opt/llvm/bin/clang++"
-            export LDFLAGS="-L/opt/homebrew/opt/llvm/lib"
-            export CPPFLAGS="-I/opt/homebrew/opt/llvm/include"
-            export PATH="/opt/homebrew/opt/llvm/bin:$PATH"
-          else
-            echo "Configuring clang (GNU driver, MSVC ABI) for Windows..."
-            export CC=clang
-            export CXX=clang++
-          fi
-
-          # 2. Install the alpha versions
-          uv python install 3.15 3.15t
-          
-          # 3. Build Arguments (Using the Jolt Cache)
-          # We use the $JOLT_CMAKE_DIR established in the "Set Jolt CMake dir" step
-          CMAKE_FLAGS="-GNinja;-DENABLE_SANITIZER=OFF;-DCMAKE_BUILD_TYPE=Release;-DDOUBLE_PRECISION=ON;-DJOLT_PREBUILT_DIR=${JOLT_CMAKE_DIR}"
-          CXX_FLAGS="-Wno-overriding-option"
-
-          # 4. Build Standard 3.15
-          uv build --wheel --python 3.15 --out-dir wheelhouse/ \
-            --config-setting=cmake.args="$CMAKE_FLAGS" \
-            --config-setting=cmake.define.CMAKE_CXX_FLAGS="$CXX_FLAGS"
-          
-          # 5. Build Free-Threaded 3.15t
-          uv build --wheel --python 3.15t --out-dir wheelhouse/ \
-            --config-setting=cmake.args="$CMAKE_FLAGS" \
-            --config-setting=cmake.define.CMAKE_CXX_FLAGS="$CXX_FLAGS"
-
-          # 6. Repair and Tag Linux Wheels for PyPI
-          if [[ "${{ runner.os }}" == "Linux" ]]; then
-            echo "Installing patchelf for auditwheel..."
-            sudo apt-get update -y && sudo apt-get install -y patchelf
-
-            echo "Repairing Linux wheels..."
-            mkdir -p wheelhouse/repaired
-            
-            # Find only the newly built linux wheels
-            for whl in wheelhouse/*linux_x86_64.whl; do
-              if [ -f "$whl" ]; then
-                echo "Repairing $whl..."
-                # Use --plat auto to avoid string mismatch errors
-                uvx auditwheel repair "$whl" --plat auto -w wheelhouse/repaired/
-              fi
-            done
-
-            # Replace raw linux_x86_64 wheels with manylinux compliant ones
-            if [ "$(ls -A wheelhouse/repaired/)" ]; then
-              rm wheelhouse/*linux_x86_64.whl
-              mv wheelhouse/repaired/*.whl wheelhouse/
-            fi
-            rmdir wheelhouse/repaired/
-          fi
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v7
