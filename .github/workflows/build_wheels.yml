@@ -49,6 +49,13 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
         run: choco install ninja
 
+      - name: Install LLVM (Windows)
+        if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+        shell: pwsh
+        # The image's preinstalled Clang (20.x) predates the MSVC STL shipped
+        # with VS 18, which hard-errors with STL1000 unless Clang is 22+.
+        run: choco upgrade llvm -y --no-progress
+
       - name: Build Jolt
         if: steps.cache.outputs.cache-hit != 'true'
         shell: bash
@@ -134,6 +141,13 @@ jobs:
       - name: Install LLVM (macOS)
         if: runner.os == 'macOS'
         run: brew install llvm
+
+      - name: Install LLVM (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        # cibuildwheel and the 3.15 wheels build with CC/CXX=clang on the
+        # host; the image's preinstalled Clang is too old for the VS 18 STL.
+        run: choco upgrade llvm -y --no-progress
 
       - name: Download prebuilt Jolt
         uses: actions/download-artifact@v8
