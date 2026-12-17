@@ -200,7 +200,14 @@ class TestWheelSteeringFlag(unittest.TestCase):
         """On a -Z chassis the flag reaches the backend: the trajectory changes."""
         legacy = self._drive(self._wheels(-1, None))
         flagged = self._drive(self._wheels(-1, lambda z: z < 0))
-        self.assertGreater(abs(legacy[0] - flagged[0]), 1.0)
+        # The claim is "the trajectory changes", not a specific magnitude: the
+        # divergence depends on platform/libm numerics and on the Jolt version
+        # (Windows cp312 measures ~0.91 m of lateral difference for this
+        # maneuver where Linux crosses 1.0). 0.5 m keeps a wide margin while
+        # still requiring an unmistakable change in trajectory.
+        self.assertGreater(
+            abs(legacy[0] - flagged[0]), 0.5, f"legacy={legacy}, flagged={flagged}"
+        )
 
     def test_steers_must_be_bool(self) -> None:
         world = _flat_world()
