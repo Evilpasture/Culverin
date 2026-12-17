@@ -56,7 +56,21 @@ race:^qsort$
 race:^qsort_r$
 race:do_start_joinable_thread
 
-# --- 7. Binary Catch-all ---
+# --- 7. CPython Free-Threaded Thread-State Lifecycle (3.15t) ---
+# A finishing thread clears its PyThreadState (memset in thread_run) while
+# the main thread initializes a recycled block (memcpy in new_threadstate).
+# The uv-managed python3.15t is not built with TSan, so the QSBR/atomic
+# synchronization inside pystate.c is invisible to it and the recycle window
+# is reported as a race. Same class as upstream python/cpython#129732 and
+# python/cpython#124878 (CPython itself carries a temporary TSan
+# suppression for free_threadstate). No Culverin frame ever appears in
+# these reports - the writes are inside the interpreter binary.
+race:^new_threadstate$
+race:^alloc_threadstate$
+race:^free_threadstate$
+race:^thread_run$
+
+# --- 8. Binary Catch-all ---
 # If all else fails, ignore races occurring inside the python binary itself.
 # race:python3.13t
 # race:python3.14t
